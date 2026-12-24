@@ -15,14 +15,14 @@
 
 ## Скачать
 
-[**Скачать последнюю версию QuietWall**](https://github.com/tim2012nov-code/QuietWallpeper/releases/latest/download/QuietWallSetup.1.exe)
+[**Скачать последнюю версию QuietWall**](https://github.com/tim2012nov-code/QuietWallpeper/releases/latest/download/QuietWallSetup.exe)
 
 [Все версии и история изменений](https://github.com/tim2012nov-code/QuietWallpeper/releases)
 
 ## Установка
 
 1. Скачайте установщик по ссылке выше.
-2. Запустите файл `QuietWallSetup.1.exe`.
+2. Запустите файл `QuietWallSetup.exe`.
 3. Следуйте инструкциям мастера установки.
 4. После установки запустите QuietWall через созданный ярлык.
 
