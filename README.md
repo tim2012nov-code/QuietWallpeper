@@ -1,38 +1,32 @@
 # QuietWall
 
-A lightweight Windows wallpaper utility distributed through a Windows installer.
+**QuietWall** — утилита для Windows, предназначенная для работы с обоями рабочего стола. Программа распространяется в виде установщика.
 
-## Download
+## Скачать
 
-The installer is distributed as **QuietWallSetup.exe**.
+[**Скачать последнюю версию QuietWall**](https://github.com/tim2012nov-code/QuietWallpeper/releases/latest/download/QuietWallSetup.1.exe)
 
-[Open the Releases page](https://github.com/tim2012nov-code/QuietWallpeper/releases) to download the latest published build.
+[Все версии и история изменений](https://github.com/tim2012nov-code/QuietWallpeper/releases)
 
-## Installation
+## Установка
 
-1. Download `QuietWallSetup.exe` from the Releases page.
-2. Run the installer.
-3. Follow the setup wizard.
-4. Use the created QuietWall shortcut to launch the application.
+1. Скачайте установщик по ссылке выше.
+2. Запустите файл `QuietWallSetup.1.exe`.
+3. Следуйте инструкциям мастера установки.
+4. После установки запустите QuietWall через созданный ярлык.
 
-The installer includes options related to launching QuietWall after installation and creating its Start Menu shortcut.
+Во время установки доступны параметры запуска программы после установки и создания ярлыка в меню «Пуск».
 
-## Uninstall
+## Удаление
 
-Use the QuietWall uninstall entry or the uninstaller installed with the application.
+Удалить программу можно стандартным способом через список установленных приложений Windows или с помощью деинсталлятора QuietWall.
 
-The setup package also contains an option to remove the wallpapers folder. Review that option carefully before confirming, because it may delete wallpaper files.
+Установщик также содержит отдельный параметр удаления папки с обоями. Проверьте его перед подтверждением удаления: вместе с программой могут быть удалены и файлы обоев.
 
-## Package information
+## Проверка файла
 
-- Application: QuietWall
-- Installer: NSIS-based Windows executable
-- Installer filename: `QuietWallSetup.exe`
+Контрольная сумма SHA-256 установщика находится в файле [SHA256SUMS.txt](SHA256SUMS.txt).
 
-## Integrity
+## О проекте
 
-SHA-256 checksum for the installer is provided in [SHA256SUMS.txt](SHA256SUMS.txt).
-
-## Notes
-
-This repository currently contains the public distribution information for QuietWall. The installer is the packaged application; source code and build instructions are not included unless added separately.
+В этом репозитории размещаются установщик и информация о распространении QuietWall. Исходный код и сценарии сборки здесь пока не опубликованы.
