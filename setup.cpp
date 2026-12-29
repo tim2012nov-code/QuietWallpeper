@@ -46,6 +46,7 @@ static void Text(Graphics& g,const wstring& s,RectF r,float size,StringAlignment
   SolidBrush br(Color(alpha,255,255,255));g.DrawString(s.c_str(),-1,&f,r,&sf,&br);
 }
 
+#include "common.h"
 static const wchar_t* TR[][4]={
 {L"Установка QuietWall",L"Install QuietWall",L"Встановлення QuietWall",L"安装 QuietWall"},{L"Удаление QuietWall",L"Uninstall QuietWall",L"Видалення QuietWall",L"卸载 QuietWall"},
 {L"Ярлык на рабочем столе",L"Desktop shortcut",L"Ярлик на робочому столі",L"桌面快捷方式"},{L"Запуск с Windows",L"Start with Windows",L"Запуск з Windows",L"开机启动"},
@@ -68,10 +69,12 @@ static bool Extract(int id,const wstring& to){
   const BYTE* d=(const BYTE*)LockResource(LoadResource(0,r));DWORD n=SizeofResource(0,r);
   uLongf size=*(const DWORD*)d;std::vector<BYTE> out(size);
   if(uncompress(out.data(),&size,d+4,n-4)!=Z_OK)return false;
-  HANDLE f=CreateFileW(to.c_str(),GENERIC_WRITE,0,0,CREATE_ALWAYS,0,0);if(f==INVALID_HANDLE_VALUE)return false;
+  HANDLE f=INVALID_HANDLE_VALUE;for(int i=0;i<20&&f==INVALID_HANDLE_VALUE;i++){f=CreateFileW(to.c_str(),GENERIC_WRITE,0,0,CREATE_ALWAYS,0,0);if(f==INVALID_HANDLE_VALUE)Sleep(300);}
+  if(f==INVALID_HANDLE_VALUE)return false;
   DWORD w=0;bool ok=WriteFile(f,out.data(),size,&w,0)&&w==size;CloseHandle(f);return ok;
 }
 static void Shortcut(const wstring& lnk){
+  if(GetFileAttributesW(lnk.c_str())!=INVALID_FILE_ATTRIBUTES)return;
   IShellLinkW* s;if(FAILED(CoCreateInstance(CLSID_ShellLink,0,CLSCTX_INPROC_SERVER,IID_IShellLinkW,(void**)&s)))return;
   s->SetPath((Dir()+L"\\QuietWall.exe").c_str());s->SetWorkingDirectory(Dir().c_str());
   IPersistFile* f;if(SUCCEEDED(s->QueryInterface(IID_IPersistFile,(void**)&f))){f->Save(lnk.c_str(),TRUE);f->Release();}s->Release();
@@ -92,11 +95,15 @@ static bool Install(){
   Num(KEY,L"Lang",cLang);Num(KEY,L"Init",1);
   if(gAuto)Str(RUN,L"TihieOboi",L"\""+d+L"\\QuietWall.exe\" --tray");else RegDeleteKeyValueW(HKEY_CURRENT_USER,RUN,L"TihieOboi");
   Shortcut(Link(CSIDL_PROGRAMS));if(gDesk)Shortcut(Link(CSIDL_DESKTOPDIRECTORY));
-  Str(UNI,L"DisplayName",L"QuietWall");Str(UNI,L"DisplayIcon",d+L"\\QuietWall.exe");Str(UNI,L"UninstallString",L"\""+d+L"\\uninstall.exe\"");Str(UNI,L"InstallLocation",d);
+  Str(UNI,L"DisplayName",L"QuietWall");Str(UNI,L"DisplayVersion",VER);Str(UNI,L"DisplayIcon",d+L"\\QuietWall.exe");Str(UNI,L"UninstallString",L"\""+d+L"\\uninstall.exe\"");Str(UNI,L"InstallLocation",d);
   return true;
 }
 static void Uninstall(){
   CloseApp();wstring d=Dir();
+  {wchar_t w[1024]=L"",st[8]=L"",ti[8]=L"";DWORD a=sizeof(w),b=sizeof(st),c=sizeof(ti);
+   if(!RegGetValueW(HKEY_CURRENT_USER,KEY,L"OldStyle",RRF_RT_REG_SZ,0,st,&b)){
+     RegGetValueW(HKEY_CURRENT_USER,KEY,L"OldWall",RRF_RT_REG_SZ,0,w,&a);RegGetValueW(HKEY_CURRENT_USER,KEY,L"OldTile",RRF_RT_REG_SZ,0,ti,&c);
+     DeskSet(w,st,ti);DeleteFileW((Data()+L"still.bmp").c_str());}}
   RegDeleteKeyValueW(HKEY_CURRENT_USER,RUN,L"TihieOboi");RegDeleteKeyW(HKEY_CURRENT_USER,UNI);RegDeleteKeyW(HKEY_CURRENT_USER,KEY);
   DeleteFileW(Link(CSIDL_PROGRAMS).c_str());DeleteFileW(Link(CSIDL_DESKTOPDIRECTORY).c_str());
   DeleteFileW((d+L"\\QuietWall.exe").c_str());DeleteFileW((d+L"\\autocrop.lua").c_str());DeleteFileW((d+L"\\sound.log").c_str());DeleteFileW((d+L"\\mpv\\mpv.exe").c_str());DeleteFileW((d+L"\\mpv\\vulkan-1.dll").c_str());RemoveDirectoryW((d+L"\\mpv").c_str());
@@ -163,13 +170,16 @@ static LRESULT CALLBACK Proc(HWND h,UINT m,WPARAM w,LPARAM l){
   }
   return DefWindowProcW(h,m,w,l);
 }
-int WINAPI WinMain(HINSTANCE hi,HINSTANCE,LPSTR,int){
+int WINAPI WinMain(HINSTANCE hi,HINSTANCE,LPSTR cmd,int){
   SetProcessDPIAware();CoInitializeEx(0,COINIT_APARTMENTTHREADED);
   GdiplusStartupInput in;ULONG_PTR token;GdiplusStartup(&token,&in,0);
   gRemove=!FindResourceW(0,MAKEINTRESOURCEW(10),(LPCWSTR)RT_RCDATA);
   WORD ui=PRIMARYLANGID(GetUserDefaultUILanguage());cLang=ui==LANG_RUSSIAN?0:ui==LANG_UKRAINIAN?2:ui==LANG_CHINESE?3:1;
   DWORD v,z=4;if(!RegGetValueW(HKEY_CURRENT_USER,KEY,L"Lang",RRF_RT_REG_DWORD,0,&v,&z))cLang=v%4;
   {DWORD f,n=4;gFlat=!RegGetValueW(HKEY_CURRENT_USER,KEY,L"Low",RRF_RT_REG_DWORD,0,&f,&n)&&f;}
+  if(strstr(cmd,"/silent")&&!gRemove){
+    gDesk=false;gAuto=RegGetValueW(HKEY_CURRENT_USER,RUN,L"TihieOboi",RRF_RT_REG_SZ,0,0,0)==ERROR_SUCCESS;
+    Install();ShellExecuteW(0,L"open",(Dir()+L"\\QuietWall.exe").c_str(),L"--tray",Dir().c_str(),SW_SHOWNORMAL);return 0;}
   HDC sc=GetDC(0);K=GetDeviceCaps(sc,LOGPIXELSX)/96.f;ReleaseDC(0,sc);
   // фон: цветные пятна под сильным размытием
   {const int w=130,h=105;gBg=new Bitmap(w,h,PixelFormat32bppARGB);{Graphics g(gBg);g.Clear(Color(255,24,34,84));

@@ -16,9 +16,10 @@ using std::wstring; using namespace Gdiplus;
 #define KEY L"Software\\TihieOboi"
 #define RUN L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 #define PIPE L"\\\\.\\pipe\\quietwall"
-#define TITLE L"QuietWall 11"
+#define TITLE L"QuietWall 12"
 #define PIPE2 L"\\\\.\\pipe\\quietwall_music"
 static const int WW=920,WH=600;
+#include "common.h"
 
 struct Item{wstring name;Bitmap* thumb;};
 struct Hit{RectF r;int id;};
@@ -26,12 +27,12 @@ static HWND gMain,gMenu,gWall; static HANDLE gProc,gJob;
 static std::vector<Item> gItems; static std::vector<Hit> gHits,gMenuHits;
 static Bitmap* gBlur; static wstring gCur,gToast;
 static bool gUser,gSentPause,gAuto,gCov=true,gSettings;
-static Bitmap* gFrame;static int gIdx;static HANDLE gExt;static bool gSentMute,gMusMute;static int gDown,cFit,cCrop,cSnd,cVol=0;static HANDLE gMus;static bool gMusPause;
+static Bitmap* gFrame;static int gIdx;static HANDLE gExt;static bool gSentMute,gMusMute;static int cUpd,gReveal;static int gDown,cFit,cCrop,cSnd,cVol=0;static HANDLE gMus;static bool gMusPause;
 static int cLang,cDec,cApi,cFps,cLow,gHover,gMenuHover,gScroll,gAsk=-1; static float K=1;
 
 static DWORD Get(const wchar_t* n,DWORD d){DWORD v,s=4;return RegGetValueW(HKEY_CURRENT_USER,KEY,n,RRF_RT_REG_DWORD,0,&v,&s)?d:v;}
 static void Put(const wchar_t* n,DWORD v){RegSetKeyValueW(HKEY_CURRENT_USER,KEY,n,REG_DWORD,&v,4);}
-enum{T_ADD,T_PAUSE,T_RES,T_SET,T_LIB,T_OPEN,T_EXIT,T_LANG,T_DEC,T_API,T_FPS,T_LOW,T_COV,T_AUTO,T_ON,T_OFF,T_ASK,T_NONE,T_CPU,T_EMPTY,T_ERR,T_COPY,T_FIT,T_BARS,T_SND,T_VOL,T_MUS,T_FILL,T_STR,T_WHOLE,T_VID,T_PICK};
+enum{T_ADD,T_PAUSE,T_RES,T_SET,T_LIB,T_OPEN,T_EXIT,T_LANG,T_DEC,T_API,T_FPS,T_LOW,T_COV,T_AUTO,T_ON,T_OFF,T_ASK,T_NONE,T_CPU,T_EMPTY,T_ERR,T_COPY,T_FIT,T_BARS,T_SND,T_VOL,T_MUS,T_FILL,T_STR,T_WHOLE,T_VID,T_PICK,T_UPD};
 static const wchar_t* TR[][4]={
 {L"+ Добавить",L"+ Add",L"+ Додати",L"+ 添加"},{L"Пауза",L"Pause",L"Пауза",L"暂停"},{L"Продолжить",L"Resume",L"Продовжити",L"继续"},{L"Настройки",L"Settings",L"Налаштування",L"设置"},
 {L"Мои обои",L"My wallpapers",L"Мої шпалери",L"我的壁纸"},{L"Открыть",L"Open",L"Відкрити",L"打开"},{L"Выход",L"Exit",L"Вихід",L"退出"},{L"Язык",L"Language",L"Мова",L"语言"},
@@ -40,7 +41,7 @@ static const wchar_t* TR[][4]={
 {L"Удалить?",L"Delete?",L"Видалити?",L"删除？"},{L"нет",L"none",L"немає",L"无"},{L"процессор",L"CPU",L"процесор",L"CPU 软解"},{L"Перетащите сюда видео или картинку",L"Drop a video or picture here",L"Перетягніть сюди відео або картинку",L"将视频或图片拖到这里"},
 {L"Не найден mpv\\mpv.exe",L"mpv\\mpv.exe not found",L"Не знайдено mpv\\mpv.exe",L"找不到 mpv\\mpv.exe"},{L"Не удалось скопировать файл",L"Could not copy the file",L"Не вдалося скопіювати файл",L"无法复制文件"},
 {L"Растяжение",L"Scaling",L"Розтягування",L"缩放方式"},{L"Обрезать чёрные полосы",L"Crop black bars",L"Обрізати чорні смуги",L"裁剪黑边"},{L"Звук",L"Sound",L"Звук",L"声音"},{L"Громкость",L"Volume",L"Гучність",L"音量"},{L"Файл музыки",L"Music file",L"Файл музики",L"音乐文件"},
-{L"заполнить",L"fill",L"заповнити",L"填充"},{L"растянуть",L"stretch",L"розтягнути",L"拉伸"},{L"целиком",L"fit",L"повністю",L"完整"},{L"из видео",L"from video",L"з відео",L"视频原声"},{L"выбрать",L"choose",L"вибрати",L"选择"}};
+{L"заполнить",L"fill",L"заповнити",L"填充"},{L"растянуть",L"stretch",L"розтягнути",L"拉伸"},{L"целиком",L"fit",L"повністю",L"完整"},{L"из видео",L"from video",L"з відео",L"视频原声"},{L"выбрать",L"choose",L"вибрати",L"选择"},{L"Автообновление",L"Auto-update",L"Автооновлення",L"自动更新"}};
 static const wchar_t* T(int i){return TR[i][cLang];}
 static const wchar_t* DEC[]={L"auto-safe",L"d3d11va",L"nvdec",L"dxva2-copy",L"no"};
 static const wchar_t* API[]={L"d3d11",L"opengl",L"vulkan"};
@@ -107,12 +108,13 @@ static void Backdrop(Graphics& g,float w,float h){
   SolidBrush b(gFlat?Color(255,24,24,27):Color(150,14,16,22));g.FillPath(&b,&p);
 }
 static wstring MusicPath(){wchar_t f[MAX_PATH]=L"";DWORD z=sizeof(f);RegGetValueW(HKEY_CURRENT_USER,KEY,L"Music",RRF_RT_REG_SZ,0,f,&z);return f;}
-static wstring SetName(int i){const int n[]={T_LANG,T_DEC,T_API,T_FPS,T_LOW,T_COV,T_AUTO,T_FIT,T_BARS,T_SND,T_VOL,T_MUS};return T(n[i]);}
+static wstring SetName(int i){const int n[]={T_LANG,T_DEC,T_API,T_FPS,T_LOW,T_COV,T_AUTO,T_FIT,T_BARS,T_SND,T_VOL,T_MUS,T_UPD};return T(n[i]);}
 static wstring SetValue(int i){
   const wchar_t* lang[]={L"Русский",L"English",L"Українська",L"中文"};
   switch(i){case 0:return lang[cLang];case 1:return cDec==4?T(T_CPU):DEC[cDec];case 2:return API[cApi];
     case 3:return cFps?std::to_wstring(FPS[cFps]):T(T_NONE);case 4:return T(cLow?T_ON:T_OFF);case 5:return T(gCov?T_ON:T_OFF);
     case 7:return T(T_FILL+cFit);case 8:return T(cCrop?T_ON:T_OFF);case 9:return T(cSnd==0?T_OFF:cSnd==1?T_VID:T_MUS);
+    case 12:return T(cUpd?T_ON:T_OFF);
     case 10:return std::to_wstring(25*(cVol+1))+L"%";
     case 11:{wstring f=MusicPath();return f.empty()?wstring(T(T_PICK)):f.substr(f.find_last_of(L'\\')+1);}}
   return T(gAuto?T_ON:T_OFF);
@@ -128,7 +130,7 @@ static void DrawMain(Graphics& g){
   Button(g,gHits,gHover,3,RectF(WW-214,64,190,42),T(gSettings?T_LIB:T_SET));
   RectF panel(16,126,WW-32,WH-142);Glass(g,panel,24,16);
   if(gSettings){
-    for(int i=0;i<12;i++){RectF r(32+(i/6)*432.f,142+(i%6)*62.f,424,52);Glass(g,r,16,gHover==100+i?60:20);
+    for(int i=0;i<13;i++){RectF r(32+(i/7)*432.f,142+(i%7)*62.f,424,52);Glass(g,r,16,gHover==100+i?60:20);
       Text(g,SetName(i),RectF(r.X+16,r.Y,230,r.Height),14);
       Button(g,gHits,gHover,100+i,RectF(r.GetRight()-170,r.Y+8,158,36),SetValue(i));gHits.back().r=r;}
   }else{
@@ -177,6 +179,7 @@ static void Music(){
   if(cSnd==2&&!f.empty())gMus=Spawn(L"\""+ExeDir()+L"mpv\\mpv.exe\" --no-config --media-controls=no --input-media-keys=no --no-video --force-window=no --mute=yes --loop-file=inf --volume="+std::to_wstring(25*(cVol+1))+L" --input-ipc-server=" PIPE2 L" \""+f+L"\"");
 }
 static void Toast(const wchar_t* s){gToast=s;SetTimer(gMain,2,3500,0);Repaint();}
+#include "still.h"
 static void Play(const wstring& name){
   Stop();gSentPause=false;gSentMute=false;gCur=name;MakeBlur();
   wstring c=L"\""+ExeDir()+L"mpv\\mpv.exe\" --wid="+std::to_wstring((unsigned long long)(UINT_PTR)gWall)+
@@ -191,6 +194,7 @@ static void Play(const wstring& name){
   STARTUPINFOW si={sizeof(si)};PROCESS_INFORMATION pi;
   if(!CreateProcessW(0,&c[0],0,0,FALSE,CREATE_NO_WINDOW,0,0,&si,&pi)){Toast(T(T_ERR));return;}
   AssignProcessToJobObject(gJob,pi.hProcess);CloseHandle(pi.hThread);gProc=pi.hProcess;
+  SetLayeredWindowAttributes(gWall,0,0,LWA_ALPHA);gReveal=1;Still(name);
   RegSetKeyValueW(HKEY_CURRENT_USER,KEY,L"File",REG_SZ,name.c_str(),(name.size()+1)*2);
 }
 static BOOL CALLBACK FindApp(HWND w,LPARAM out){
@@ -211,14 +215,16 @@ static BOOL CALLBACK FindApp(HWND w,LPARAM out){
   *(bool*)out=true;return FALSE;
 }
 static bool AnyApp(){bool f=false;EnumWindows(FindApp,(LPARAM)&f);return f;}
-static bool SendMute(bool on,const wchar_t* pipe){
-  HANDLE p=CreateFileW(pipe,GENERIC_WRITE,0,0,OPEN_EXISTING,0,0);if(p==INVALID_HANDLE_VALUE)return false;
-  const char* m=on?"no-osd set mute yes\n":"no-osd set mute no\n";DWORD n;BOOL ok=WriteFile(p,m,lstrlenA(m),&n,0);CloseHandle(p);return ok;
+// канал mpv принимает одно подключение за раз: если занят, ждём и пробуем ещё
+static bool Send(const wchar_t* pipe,const std::string& m){
+  for(int i=0;i<20;i++){
+    HANDLE p=CreateFileW(pipe,GENERIC_WRITE,0,0,OPEN_EXISTING,0,0);
+    if(p!=INVALID_HANDLE_VALUE){DWORD n;BOOL ok=WriteFile(p,m.data(),(DWORD)m.size(),&n,0);CloseHandle(p);return ok;}
+    Sleep(5);}
+  return false;
 }
-static bool SendPause(bool on,const wchar_t* pipe=PIPE){
-  HANDLE p=CreateFileW(pipe,GENERIC_WRITE,0,0,OPEN_EXISTING,0,0);if(p==INVALID_HANDLE_VALUE)return false;
-  const char* m=on?"no-osd set pause yes\n":"no-osd set pause no\n";DWORD n;BOOL ok=WriteFile(p,m,lstrlenA(m),&n,0);CloseHandle(p);return ok;
-}
+static std::string MuteCmd(bool on){return on?"no-osd set mute yes\n":"no-osd set mute no\n";}
+static std::string PauseCmd(bool on){return on?"no-osd set pause yes\n":"no-osd set pause no\n";}
 static Bitmap* Fit(Bitmap& src){
   int W=src.GetWidth(),H=src.GetHeight();
   auto dark=[&](bool col,int i){int n=col?H:W;for(int j=0;j<n;j+=4){Color c;src.GetPixel(col?i:j,col?j:i,&c);if(c.GetR()>20||c.GetG()>20||c.GetB()>20)return false;}return true;};
@@ -309,12 +315,14 @@ static void Setting(int i){
     if(!GetOpenFileNameW(&o))return;
     RegSetKeyValueW(HKEY_CURRENT_USER,KEY,L"Music",REG_SZ,f,(lstrlenW(f)+1)*2);cSnd=2;Put(L"Snd",2);}
   if(((i>=1&&i<=4)||(i>=7&&i<=10)||i==11)&&!gCur.empty())Play(gCur);
-  if(i>=9)Music();
+  if(i>=9&&i<=11)Music();
+  if(i==12){cUpd=!cUpd;Put(L"Upd",cUpd);if(cUpd)RegDeleteKeyValueW(HKEY_CURRENT_USER,KEY,L"Tried");}
+  if((i==7||i==8)&&!gCur.empty())Still(gCur);
 }
 static void Click(int id){
   if(id<5000||id-5000!=gAsk)gAsk=-1;
   if(id==1)Pick();if(id==2)gUser=!gUser;if(id==3)gSettings=!gSettings;if(id==4||id==5)ShowWindow(gMain,SW_HIDE);
-  if(id>=100&&id<112)Setting(id-100);
+  if(id>=100&&id<113)Setting(id-100);
   if(id>=1000&&id<5000&&id-1000<(int)gItems.size())Play(gItems[id-1000].name);
   if(id>=5000&&id-5000<(int)gItems.size()){int i=id-5000;
     if(gAsk!=i)gAsk=i;else{wstring n=gItems[i].name;if(n==gCur){Stop();gCur.clear();}DeleteFileW((Lib()+n).c_str());Refresh();MakeBlur();}}
@@ -323,6 +331,7 @@ static void Click(int id){
 #include "layer.h"
 static void AddShape(float x,float y,float w,float h,float r,float a,float t,float b){gShapes.push_back({x,y,w,h,r,a,t,b});}
 static void Repaint(){gFlat=cLow;if(gMain&&IsWindowVisible(gMain))Present(gMain,K,DrawMain);if(gMenu&&IsWindowVisible(gMenu))Present(gMenu,K,DrawMenu);}
+#include "update.h"
 static LRESULT CALLBACK MenuProc(HWND h,UINT m,WPARAM w,LPARAM l){
   if(m==WM_PAINT){ValidateRect(h,0);Repaint();return 0;}
   if(m==WM_MOUSEMOVE){int i=HitTest(gMenuHits,l);if(i!=gMenuHover){gMenuHover=i;Repaint();}return 0;}
@@ -337,6 +346,18 @@ static void Menu(){
   gMenuHover=0;SetWindowPos(gMenu,HWND_TOPMOST,x,y,W,H,SWP_SHOWWINDOW);SetForegroundWindow(gMenu);Repaint();
 }
 static NOTIFYICONDATAW gNid;
+// журнал пауз со временем: %TEMP%\QuietWall_state.log
+static void State(bool stop,bool mute,bool sent){
+  static int last=-1;static ULONGLONG prev;ULONGLONG now=GetTickCount64();int gap=prev?(int)(now-prev):0;prev=now;
+  bool alive=gProc&&WaitForSingleObject(gProc,0)==WAIT_TIMEOUT;
+  int s=stop|mute<<1|sent<<2|alive<<3;if(s==last&&gap<3000)return;last=s;
+  wchar_t p[MAX_PATH+32];GetTempPathW(MAX_PATH,p);lstrcatW(p,L"QuietWall_state.log");
+  HANDLE f=CreateFileW(p,FILE_APPEND_DATA,FILE_SHARE_READ,0,OPEN_ALWAYS,0,0);if(f==INVALID_HANDLE_VALUE)return;
+  wchar_t c[64]=L"";GetClassNameW(GetForegroundWindow(),c,64);
+  SYSTEMTIME t;GetLocalTime(&t);char o[300];DWORD n;
+  int len=wsprintfA(o,"%02d:%02d:%02d pause=%d mute=%d delivered=%d player=%d gap=%dms window=%ls\r\n",t.wHour,t.wMinute,t.wSecond,stop,mute,sent,alive,gap,c);
+  WriteFile(f,o,len,&n,0);CloseHandle(f);
+}
 static LRESULT CALLBACK Proc(HWND h,UINT m,WPARAM w,LPARAM l){
   static UINT tb=RegisterWindowMessageW(L"TaskbarCreated");
   if(m==tb){Shell_NotifyIconW(NIM_ADD,&gNid);return 0;}
@@ -360,14 +381,18 @@ static LRESULT CALLBACK Proc(HWND h,UINT m,WPARAM w,LPARAM l){
   case WM_TIMER:
     if(w==3){GpuTick();return 0;}
     if(w==2){KillTimer(h,2);gToast.clear();Repaint();}
-    else{bool app=AnyApp(),cov=app&&Covered(),stop=gUser||(gCov&&cov),mute=cSnd&&app;
+    else{if(gReveal){gReveal++;if((gReveal>2&&WaitNamedPipeW(PIPE,1))||gReveal>8){SetLayeredWindowAttributes(gWall,0,255,LWA_ALPHA);gReveal=0;}}
+      bool app=AnyApp(),cov=app&&Covered(),stop=gUser||(gCov&&cov),mute=cSnd&&app;
       // полный экран без рамки (игра): после выхода из неё нужен перезапуск
       bool full=cov&&!(GetWindowLongW(GetForegroundWindow(),GWL_STYLE)&WS_THICKFRAME);
       if(gWasFull&&!full)gStale=true;
       gWasFull=full;
-      if(gProc&&cSnd==1)SendMute(mute,PIPE);
-      if(gMus)SendMute(mute,PIPE2);if(gProc&&SendPause(stop))gSentPause=stop;
-      if(gMus&&gUser!=gMusPause&&SendPause(gUser,PIPE2))gMusPause=gUser;}
+      // звук и пауза уходят одним сообщением, иначе вторая команда теряется
+      bool sent=gProc&&Send(PIPE,(cSnd==1?MuteCmd(mute):std::string())+PauseCmd(stop));
+      if(sent)gSentPause=stop;
+      if(gMus&&Send(PIPE2,MuteCmd(mute)+PauseCmd(gUser)))gMusPause=gUser;
+      State(stop,mute,sent);
+    }
     return 0;
   case WM_APP+1:if(gStale){gRestart=true;DestroyWindow(h);}else Show();return 0;
   case WM_APP:
@@ -393,7 +418,7 @@ int WINAPI WinMain(HINSTANCE hi,HINSTANCE,LPSTR cmd,int){
   CreateDirectoryW(Lib().c_str(),0);
   gJob=CreateJobObjectW(0,0);JOBOBJECT_EXTENDED_LIMIT_INFORMATION j={};j.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
   SetInformationJobObject(gJob,JobObjectExtendedLimitInformation,&j,sizeof(j));
-  cLang=Get(L"Lang",0)%4;cDec=Get(L"Dec",0)%5;cApi=Get(L"Api",0)%3;cFps=Get(L"Fps",0)%4;cLow=Get(L"Low",0);gCov=Get(L"Cov",1);cFit=Get(L"Fit",0)%3;cCrop=Get(L"Crop",1);cSnd=Get(L"Snd",1)%3;cVol=Get(L"Vol",1)%4;
+  cLang=Get(L"Lang",0)%4;cDec=Get(L"Dec",0)%5;cApi=Get(L"Api",0)%3;cFps=Get(L"Fps",0)%4;cLow=Get(L"Low",0);gCov=Get(L"Cov",1);cFit=Get(L"Fit",0)%3;cCrop=Get(L"Crop",1);cSnd=Get(L"Snd",1)%3;cVol=Get(L"Vol",1)%4;cUpd=Get(L"Upd",1);
   if(!Get(L"Init",0)){Autostart(true);Put(L"Init",1);}
   gAuto=RegGetValueW(HKEY_CURRENT_USER,RUN,L"TihieOboi",RRF_RT_REG_SZ,0,0,0)==ERROR_SUCCESS;if(gAuto)Autostart(true);
   WNDCLASSW wc={};wc.lpfnWndProc=Proc;wc.hInstance=hi;wc.lpszClassName=L"TOctl";wc.hCursor=LoadCursorW(0,IDC_ARROW);wc.hIcon=LoadIconW(hi,MAKEINTRESOURCEW(2));RegisterClassW(&wc);
@@ -412,6 +437,7 @@ int WINAPI WinMain(HINSTANCE hi,HINSTANCE,LPSTR cmd,int){
   if(!RegGetValueW(HKEY_CURRENT_USER,KEY,L"File",RRF_RT_REG_SZ,0,last,&sz)&&FSize(Lib()+last)!=~0ULL)Play(last);
   Music();
   gUser=strstr(cmd,"--paused")!=0;
+  {HANDLE u=CreateThread(0,0,Updater,0,0,0);if(u)CloseHandle(u);}
   if(!quiet)Show();
   SetTimer(gMain,1,500,0);SetTimer(gMain,3,16,0);
   MSG msg;while(GetMessageW(&msg,0,0,0)){TranslateMessage(&msg);DispatchMessageW(&msg);}

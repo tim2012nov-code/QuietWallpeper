@@ -3,7 +3,7 @@
 # (mpv-v0.42.0-x86_64-pc-windows-msvc.zip из релизов github.com/mpv-player/mpv)
 set -e
 P=x86_64-w64-mingw32
-F="-O2 -s -static -mwindows -lgdiplus -lole32 -lshell32 -lcomdlg32 -ladvapi32 -lgdi32 -luuid -ldwmapi -ld3d11 -ldxgi"
+F="-O2 -s -static -mwindows -lgdiplus -lole32 -lshell32 -lcomdlg32 -ladvapi32 -lgdi32 -luuid -ldwmapi -ld3d11 -ldxgi -lwinhttp -lbcrypt"
 $P-windres r.rc r.o
 $P-windres u.rc u.o
 $P-g++ ui.cpp r.o -o QuietWall.exe $F

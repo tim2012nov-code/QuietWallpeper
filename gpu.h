@@ -72,9 +72,11 @@ static void DropDup(){if(gDup){gDup->Release();gDup=0;}if(gScreen){gScreen->Rele
 // дублирование того монитора, на котором окно
 static void EnsureDup(HWND h){
   HMONITOR mon=MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST);if(gDup&&mon==gDupMon)return;DropDup();
+  // после отказа пробуем снова раз в 2 секунды, а не на каждом кадре
+  static ULONGLONG next;static HRESULT last;if(GetTickCount64()<next)return;next=GetTickCount64()+2000;
   IDXGIDevice* dd;IDXGIAdapter* ad;gDev->QueryInterface(IID_PPV_ARGS(&dd));dd->GetAdapter(&ad);dd->Release();IDXGIOutput* o;
   for(UINT i=0;ad->EnumOutputs(i,&o)==S_OK;i++){DXGI_OUTPUT_DESC od;o->GetDesc(&od);
-    if(od.Monitor==mon){IDXGIOutput1* o1;if(SUCCEEDED(o->QueryInterface(IID_PPV_ARGS(&o1)))){HRESULT hr=o1->DuplicateOutput(gDev,&gDup);if(FAILED(hr))GpuLog("DuplicateOutput",hr);else{gDupMon=mon;gOut=od.DesktopCoordinates;}o1->Release();}}
+    if(od.Monitor==mon){IDXGIOutput1* o1;if(SUCCEEDED(o->QueryInterface(IID_PPV_ARGS(&o1)))){HRESULT hr=o1->DuplicateOutput(gDev,&gDup);if(FAILED(hr)){if(hr!=last)GpuLog("DuplicateOutput",hr);last=hr;}else{last=S_OK;next=0;gDupMon=mon;gOut=od.DesktopCoordinates;}o1->Release();}}
     o->Release();}
   ad->Release();
 }
